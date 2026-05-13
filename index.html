@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestão de Pastas Técnicas</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .container { background-color: #fff; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 600px; position: relative; }
+        h2 { color: #2c3e50; text-align: center; margin-bottom: 1.5rem; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #34495e; }
+        input, select, textarea { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 16px; outline: none; transition: border-color 0.3s; }
+        input:focus, textarea:focus { border-color: #3498db; }
+        button { width: 100%; padding: 12px; background-color: #27ae60; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        button:hover { background-color: #219150; }
+        #resultado { margin-top: 20px; padding: 15px; border-radius: 6px; display: none; border-left: 5px solid #3498db; background-color: #f9f9f9; }
+        .info-item { margin-bottom: 10px; padding-bottom: 5px; border-bottom: 1px dashed #eee; }
+        .info-label { font-weight: bold; color: #7f8c8d; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; }
+        .info-value { color: #2c3e50; font-size: 17px; display: block; font-weight: 600; }
+        .destaque-posicao { color: #e67e22; font-size: 20px; }
+        .erro { border-left: 5px solid #e74c3c !important; color: #c0392b; }
+
+        /* Painel Dev */
+        #btnDev { position: fixed; bottom: 20px; right: 20px; width: 40px; height: 40px; background: #34495e; color: white; border-radius: 5px; border: none; cursor: pointer; opacity: 0.5; transition: 0.3s; z-index: 100; }
+        #btnDev:hover { opacity: 1; }
+        #painelDev { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 50px rgba(0,0,0,0.5); z-index: 101; width: 90%; max-width: 450px; max-height: 90vh; overflow-y: auto; }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 100; }
+        .dev-section { background: #f1f1f1; padding: 10px; border-radius: 5px; margin-bottom: 15px; border: 1px solid #ddd; }
+        .dev-header { font-weight: bold; margin-bottom: 15px; border-bottom: 1px solid #ddd; padding-bottom: 5px; display: flex; justify-content: space-between; }
+        .btn-cancel { background: #e74c3c; margin-top: 5px; width: auto; font-size: 12px; padding: 5px 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Busca de Pastas Técnicas</h2>
+    
+    <div class="form-group">
+        <label>Setor:</label>
+        <select id="centroTrabalho"></select>
+    </div>
+
+    <div class="form-group">
+        <label>Código do Equipamento ou Documento:</label>
+        <input type="text" id="buscaEquipamento" placeholder="Ex: LTE00A010" onkeyup="this.value = this.value.toUpperCase()">
+    </div>
+
+    <button onclick="buscar()">PESQUISAR</button>
+
+    <div id="resultado">
+        <div class="info-item"><span class="info-label">Busca:</span><span id="resEquipamento" class="info-value"></span></div>
+        <div class="info-item"><span class="info-label">Posição na Pasta:</span><span id="resPosicao" class="info-value destaque-posicao"></span></div>
+        <div class="info-item"><span class="info-label">Pasta / Prateleira:</span><span id="resPastaLocal" class="info-value"></span></div>
+        <div class="info-item"><span class="info-label">Armário:</span><span id="resArmario" class="info-value"></span></div>
+    </div>
+</div>
+
+<button id="btnDev" onclick="abrirPainel()">⚙️</button>
+<div class="overlay" id="overlay" onclick="fecharPainel()"></div>
+
+<div id="painelDev">
+    <div class="dev-header"><span>Painel Desenvolvedor</span> <button onclick="fecharPainel()" style="width:30px; padding:2px; margin:0; background:#95a5a6">X</button></div>
+    
+    <div id="loginDev">
+        <input type="password" id="chaveAcesso" placeholder="Chave de Acesso">
+        <button onclick="verificarChave()">ENTRAR</button>
+    </div>
+
+    <div id="formDev" style="display:none;">
+        <div class="dev-section">
+            <label style="font-size: 12px;">Novo Setor:</label>
+            <div style="display:flex; gap: 5px;">
+                <input type="text" id="novoCentroNome" placeholder="Ex: Manutenção">
+                <button onclick="adicionarSetor()" style="width: auto; margin:0; font-size:12px;">CRIAR</button>
+            </div>
+        </div>
+
+        <div class="dev-section">
+            <label style="font-size: 12px;">Adicionar Itens à Pasta:</label>
+            <select id="addCentro" style="margin-bottom: 8px;"></select>
+            <textarea id="addCodigos" placeholder="Cole vários códigos separados por vírgula" rows="3"></textarea>
+            <div style="display:flex; gap: 5px; margin-top: 8px;">
+                <input type="text" id="addPasta" placeholder="Nº Pasta">
+                <input type="text" id="addPrat" placeholder="Prat.">
+                <input type="text" id="addArm" placeholder="Arm.">
+            </div>
+            <button onclick="salvarNovoItem()" style="background:#27ae60">ADICIONAR TUDO</button>
+        </div>
+
+        <button onclick="limparDadosExtras()" class="btn-cancel">LIMPAR TUDO E RESETAR</button>
+    </div>
+</div>
+
+<script>
+    const dbOriginal = {
+        "oleo_farelo": [
+            { pasta: "27", prateleira: "3", armario: "B", equipamentos: ["LTE00A010", "ECL06A601", "COM00A001", "RAD02A201", "RSV02A204", "RAD02A202", "CTR01A106", "TRA00A005", "NOB00B001", "UNH01B108", "ECL01A111", "CTR06A603", "BOM02A236", "VDF01A180", "VGP03C301", "BOM02A237", "BOM02A238", "VDF01A181", "RAD02B206", "BAL04B401", "BOM02A228", "BOM02A220", "MOI01A101", "VEN01C102", "PEN01C104", "PEN01C103", "FIL01B101", "ECL01C101", "ECL01C102", "ECL01C104", "ECL01C107", "ROS01C115", "CIC01C101", "CIC01C102", "CIC01C104", "CTR01A103", "BOM02A222", "ELE01A105", "TCR01A106", "ROS01A116", "BOM02A239", "BOM02A240", "BOM02A241", "BOM02A242", "BOM02A243", "BOM02A244", "BOM02A245", "RSV02A218", "RSV02A219", "RSV02A220", "EVP02B207", "EVP02B208", "RSV02A221", "RAD02A206", "RAD02B207", "RAD02B208", "NOB00A002", "SPD00A001", "MOI03C303", "EVP02B209", "ROS06A609", "BOM02A203", "LDV00B001"] },
+            { pasta: "28", prateleira: "3", armario: "B", equipamentos: ["LDV00B003", "LDV00B004", "LDV00B005", "LDV00B006", "LDV00B007", "BAL06A601", "EXP01B101", "CIC06A601", "TCR01B107", "TCR02C202", "BOM02A246", "BOM02A247", "BOM02A209", "EVP02A201", "BOM02A250", "0LDV00B001", "LDV00B002", "LDV00B008", "LDV00B009", "LDV00B010", "PDA00A001", "PDA00A002", "RSV01A222", "RSV01A223", "PÇA01A700", "PÇA1A500", "RAD02A211", "RAD02A214", "RAD02A215", "MIS02A003", "PAE02B205", "RSV02A227", "RSV02A222", "RSV02A223", "RSV02A224", "RSV02A226", "CAM02A001", "BOM02A248", "BOM02A254", "BOM02A252", "BOM02A255", "AGI02B204", "COM00A003", "SPD00A101", "CNE02B207", "TCR01A110", "TCR01A109", "BOM02A235", "ELE01A106", "CLA01B101", "CLA01A102", "CLA04A401", "TCR5A501", "UNH6A612", "BOM02A256", "BOM01A500", "BOM01A700", "SIL05A502", "COM00A002", "RSV06A612", "RSV06A613", "RSV06A611", "SUE00A102", "SUE00A601", "PAE00A101", "PAE00A610", "TRA06A607", "PAE06A620", "PAE06A621", "AGI07A706", "AGI02B202", "BOM02A221", "ROS05A504", "ROS01B111", "ROS05A501", "ECL01C106", "AGI02A201"] },
+            { pasta: "29", prateleira: "3", armario: "B", equipamentos: ["BOM06A619", "AGI07A710", "LAM01B101", "ROS01B108", "ROS03A302", "VEN02C201", "VEN02A202", "AGI07A709", "ECL02A202", "ECL02A201", "SUE00A101", "ROS01A109", "LAM01B102", "LAM01B104", "ELE04A401", "BOM02A223", "BOM02A224", "BOM02A225", "VEN06A608", "CNT02B201", "OM02A201", "BOM02A227", "BOM06A620", "VEN02A203", "CTR04A403", "ELE01A101", "CTR05A501", "VEN04A402", "ROS01B104", "ROS01B101", "TCR01C105", "VEN01C106", "BOM02A202", "BOM02A204", "BOM02A205", "BOM02A206", "DTS02A201", "ELE05A501", "CTR01A101", "TOR02A201", "TOR02A202", "TOR02A203", "TOR02A204", "VEN01A107", "VEN01A109", "MOI03B302", "SIL05A501", "BOM02B219", "BOM02A226", "ROS01A106", "ECL03B303", "DOS01A101", "DOS01A102", "DOS01A103", "DOS01A104", "ROS01A105", "ROS01A107", "TCR01B101", "EXT02B201", "TRT01B101", "TRT01B102", "TRT01B103", "BOM02A211", "BOM02A212", "ELE03A302", "CTR01B104", "TCR01A104", "ROS01A110", "BOM02A233", "COZ01C101", "COZ01C102", "COZ01C103", "TCR02C201", "TCR03C301", "BOM02A214", "AGI07A701", "AGI07A703", "AGI07A705", "BOM02A208", "BOM02A217", "ROS01B112", "EXT02B202", "TCR01A108", "BOM06A621"] },
+            { pasta: "30", prateleira: "3", armario: "B", equipamentos: ["ECL02C205", "ECL02C204", "AGI07A702", "AGI07A704", "BOM02A210", "ECL02B203", "ELE01B103", "CTR04B401", "CTR04A402", "CTR01A102", "CNT02B202", "ELE01A102", "LAM01B105", "TCR01A102", "ROS02A202", "BAL01A104", "ROS03B303", "BOM02A231", "BOM02A229", "BOM02A230", "BOM02A232", "RES01A101", "BOM02A234", "BOM02A216", "ROS01A102", "ROS02C201", "BOM00A621", "BAL01A103", "RSV06A610", "BOM02A213", "RSV02A202", "CNE02B201", "CNE02B202", "CNE02B203", "BOM02A218", "RSV02A211", "RSV02A208", "RSV02A207", "RSV02A209", "RSV02A210", "RSV02A212", "RSV02A213", "RSV02A214", "BOM02A215", "BOM06A612", "BAL05A501", "AGI02A203", "BOM02A207", "AGI07A707", "AGI07A708", "BOM06A601", "BOM06A602", "BOM06A603", "BOM06A604", "BOM06A606", "BOM06A607", "BOM06A610", "BOM06A611", "BOM06A613", "BOM06A614", "BOM06A615", "BOM06A616", "BOM06A617", "CAL06A601", "CAL06A602", "PAE01B101", "PAE02B201", "PAE05A501", "PAE06A602", "COM01A101", "CNE02B204", "ECL06A602", "ELE06A601", "ELE06A602", "ELE06A603", "EVP02B202", "EXT06A601", "CTR06A601", "CTR06A602", "CTR06A604", "TCR06A602", "LAM01B103", "LAM01B106", "MLP01C101", "PEN06A601", "TCR06A601", "ROS02C203", "ROS06A603", "ROS06A601", "ROS06A602", "ROS06A604", "ROS06A605", "ROS06A606", "ROS06A607"] },
+            { pasta: "31", prateleira: "3", armario: "B", equipamentos: ["RSV00A0709", "RSV00A0701", "RSV00A0702", "RSV00A0703", "RSV00A0704", "RSV00A0705", "RSV00A0706", "RSV00A0707", "RSV00A0708", "SIL01A104", "SIL01A101", "SIL01A102", "SIL01A103", "SIL03B302", "SIL06A601", "SIL06A602", "SIL06A603", "EVP02A203", "TAE06A601", "RSV02A201", "RSV02A205", "RSV02A206", "RSV02B203", "RSV06A601", "RSV06A602", "UNH01B107", "UNH01B101", "VEN01A108", "VEN06A601", "VEN06A603", "VEN06A605", "VEN01A110", "RSV06A604", "PAE06A606", "PAE06A605", "CIC06A601", "RSV06A612", "COM01A102", "EXT06A603", "MOE06A601", "RSV06A615", "VEN04A403", "CTR05A503", "CTR05A502", "BOM05A502", "BOM06A625", "TOR00A001", "SIL01B105", "PAE01B102", "PAE01B103", "PAE01B104", "PAE01B105", "PAE01B106", "PAE00A001", "PAE02B202", "PAE02B203", "PAE02B204", "PAE01B107", "PAE03B301", "RSV01B101", "CIC01C106", "FIL03C301", "PAE06A601", "RSV02A215", "CIC02A201", "CIC02A202", "RAD02A203", "RAD02A204", "CNE02B206", "EVP02B204", "EVP02B205", "EVP02B206", "SEC02B201", "RSV02B216", "RSV02A217", "RAD02A205"] }
+        ],
+        "cereais": [
+            { pasta: "10", prateleira: "1", armario: "B", equipamentos: ["SUE00A001","SUE00A002","SUE00A003","SUE00A004","SUE00A005","SUE00A006","SUE00A007","SUE00A008","SUE00A009","SUE00A010","SUE00A011","SUE00A012","SUE00A069","FIL02E505","FIL02E506","FIL02E507","FIL02E508","FIL02E509","FIL02E510","FIL02E511","FIL02E512","FIL02E513","FIL02E514","FIL02E515","FIL02E516","FIL02E517","FIL02E518","FIL02E519","FIL02E520","FIL02E521","FIL02E522","FIL02E523","RSV00A001","RSV00A002","RSV00A010","RSV00A013","RSV00A014","RSV00A015","RSV00A017","RSV00A018","RSV00A019","RSV00A020","RSV00A021","RSV00A022","IMA04B001","IMA04B006","IMA04B007","IMA04E008","IMA04E009","SEC03E300","FIL02B004","FIL02B005","FIL02B006","FIL02B007","FIL02B008","FIL02B009","FIL02B010","FIL02B011","FIL02B012","TI304"] },
+            { pasta: "11", prateleira: "1", armario: "B", equipamentos: ["T302","TT601","PT200","TT500","PT601","TT101","TT107","CTR04B159","FIL02A018","CTR04B155","TI200.19","TT103","FIL02A003","AT300.01","FT500","PT301","FT301","CTR04A012","CTR01E312","CTR04A017","CTR06E323","CTR01E313","FIL02A016","FIL02B007","CTR04B157","CTR01A200","CTR04A027","CTR01E329","FIL02B300","FIL02B012","CTR04B104","FIL02A014","CTR06E324","FIL02A019","FIL02B008","CTR04B120","CTR04B161","CTR04B307","COM00E301","CTR04B119","CTR03A325","CTR01E330","TT301","CTR04B156","TT304","PT500","LT100","PT304","LT100A","PT103","CTR04B144","CTR04B022","COM00A021","TCR03A327","TRA00A001","TRA00A002","TRA00A003","TRA00A004","TRA00A029","EGGAU001"] },
+            { pasta: "12", prateleira: "2", armario: "A", equipamentos: ["IMA04B001","IMA04A002","IMA04A003","IMA04A004","IMA04B005","IMA04B006","MLP02B300","MLP02B301","MLP02A005","MLP02B023","MLP02B024","ROS02A015","ROS04B215","ROS04B216","ROS04B217","ROS04B218","ROS04B110","ROS03A346","ROS03A347","ROS03A348","ROS03A350","ROS03A351","ROS02B318","ROS02B320","ROS02B321","ROS02B326","ROS02B264","ROS02B266","ROS02B268","ROS02B270","SEC03B011","SEC03B012","SEC03E300","VEN02B306","VEN03A424","VEN03A426","VEN05B16B","VAR02A014","VAR02A016","VAR02A201","VAR02A203","VAR0709","VAR0722","VAR739","VAR0740","VAR0741","VAR0756","VAR0800","VAR0801","VAR0802","TCR04B001","TCR01E304","TCR03E305","TCR03E306","TCR03E307","TCR06E320","TCR06E321","CTR04A030","TCR03A327","TRA00E304","TOM01B009"] },
+            { pasta: "13", prateleira: "2", armario: "A", equipamentos: ["IMA04B007","IMA04E008","IMA04E009","IMA04E010","LTE00A007","LTE00A011","LTE00A018","FT500","FT301","PT600","CLA01E010","CAL03A001","MLP02A002","PT101","BAL00C012","UNH03A024","LG100","CTR01B310","FIL02B005","EXA05A001","FIL02A013","TI306","TI305","TI304","TI307","FIL02A017","FIL02B301","CTR04A018","CTR04A015","FIL02A014","FIL02A015","FIL02B006","FIL02A016","CTR04B164","COM02A002","CTR04B159","CTR04B155","FIL02B011","CTR01E330","CTR04B154","CTR04B165","EXA02B204","CTR06E324","COM02A015","PT104","PT100","FIL02A018","FIL02B300","BAL00A028","BAL00A029","BAL00B013","BAL00C015","BAL00C016","BAL00C017","BAL00C018","BAL00C027","BAL04010","BAL06A011"] }
+        ]
+    };
+
+    const nomesBase = { "oleo_farelo": "Óleo e Farelo", "cereais": "Cereais" };
+
+    // Carregamento de dados persistentes
+    let dbCustom = JSON.parse(localStorage.getItem('pastas_v4_db')) || {};
+    let nomesCustom = JSON.parse(localStorage.getItem('pastas_v4_nomes')) || nomesBase;
+
+    function renderizarMenus() {
+        const sBusca = document.getElementById("centroTrabalho");
+        const sAdd = document.getElementById("addCentro");
+        sBusca.innerHTML = ""; sAdd.innerHTML = "";
+        for (let id in nomesCustom) {
+            let opt = `<option value="${id}">${nomesCustom[id]}</option>`;
+            sBusca.innerHTML += opt; sAdd.innerHTML += opt;
+        }
+    }
+
+    function buscar() {
+        const centro = document.getElementById("centroTrabalho").value;
+        const query = document.getElementById("buscaEquipamento").value.trim().toUpperCase();
+        const display = document.getElementById("resultado");
+        if(!query) return;
+
+        let achado = null;
+        let pos = -1;
+        const listaBusca = (dbOriginal[centro] || []).concat(dbCustom[centro] || []);
+
+        for (let p of listaBusca) {
+            pos = p.equipamentos.indexOf(query);
+            if(pos !== -1) { achado = p; break; }
+        }
+
+        display.style.display = "block";
+        if(achado) {
+            display.classList.remove("erro");
+            document.getElementById("resEquipamento").innerText = query;
+            document.getElementById("resPosicao").innerText = (pos + 1) + "º lugar na pasta";
+            document.getElementById("resPastaLocal").innerText = "Pasta " + achado.pasta + " | Prateleira " + achado.prateleira;
+            document.getElementById("resArmario").innerText = "Armário " + achado.armario;
+        } else {
+            display.classList.add("erro");
+            document.getElementById("resEquipamento").innerText = "NÃO LOCALIZADO";
+            document.getElementById("resPosicao").innerText = "Código não encontrado neste setor.";
+        }
+    }
+
+    // Painel
+    function abrirPainel() { document.getElementById("painelDev").style.display = "block"; document.getElementById("overlay").style.display = "block"; }
+    function fecharPainel() { document.getElementById("painelDev").style.display = "none"; document.getElementById("overlay").style.display = "none"; }
+    
+    function verificarChave() {
+        if(document.getElementById("chaveAcesso").value === "1234") {
+            document.getElementById("loginDev").style.display = "none";
+            document.getElementById("formDev").style.display = "block";
+        } else { alert("Chave incorreta"); }
+    }
+
+    function adicionarSetor() {
+        const nome = document.getElementById("novoCentroNome").value.trim();
+        if(!nome) return;
+        const id = nome.toLowerCase().replace(/\s+/g, '_');
+        if(!nomesCustom[id]) {
+            nomesCustom[id] = nome;
+            dbCustom[id] = [];
+            localStorage.setItem('pastas_v4_nomes', JSON.stringify(nomesCustom));
+            localStorage.setItem('pastas_v4_db', JSON.stringify(dbCustom));
+            renderizarMenus();
+            document.getElementById("novoCentroNome").value = "";
+            alert("Setor '" + nome + "' criado!");
+        }
+    }
+
+    function salvarNovoItem() {
+        const centro = document.getElementById("addCentro").value;
+        const lista = document.getElementById("addCodigos").value.split(',').map(i => i.trim().toUpperCase()).filter(i => i !== "");
+        const item = {
+            pasta: document.getElementById("addPasta").value,
+            prateleira: document.getElementById("addPrat").value,
+            armario: document.getElementById("addArm").value,
+            equipamentos: lista
+        };
+
+        if(!item.pasta || lista.length === 0) { alert("Preencha Pasta e Códigos"); return; }
+
+        if(!dbCustom[centro]) dbCustom[centro] = [];
+        dbCustom[centro].push(item);
+        
+        localStorage.setItem('pastas_v4_db', JSON.stringify(dbCustom));
+        
+        // Limpar os campos sem recarregar a página
+        document.getElementById("addCodigos").value = "";
+        document.getElementById("addPasta").value = "";
+        document.getElementById("addPrat").value = "";
+        document.getElementById("addArm").value = "";
+        
+        alert("Itens adicionados com sucesso!");
+    }
+
+    function limparDadosExtras() {
+        if(confirm("Isso apagará todas as suas modificações. O banco original será mantido. Continuar?")) {
+            localStorage.clear();
+            nomesCustom = nomesBase;
+            dbCustom = {};
+            renderizarMenus();
+            alert("Sistema resetado.");
+        }
+    }
+
+    // Inicialização
+    renderizarMenus();
+</script>
+</body>
+</html>
